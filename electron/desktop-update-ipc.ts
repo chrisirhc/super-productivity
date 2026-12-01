@@ -35,7 +35,7 @@ import {
 } from './shared-state';
 
 const RELEASES_API_URL =
-  'https://api.github.com/repos/super-productivity/super-productivity/releases/latest';
+  'https://api.github.com/repos/chrisirhc/super-productivity/releases/latest';
 let isInitialized = false;
 
 const assertMainWindowSender = (event: IpcMainInvokeEvent | IpcMainEvent): void => {

@@ -14,7 +14,7 @@ export class DesktopUpdateEngine {
     configureUpdateEngine(updater);
     updater.setFeedURL({
       provider: 'github',
-      owner: 'super-productivity',
+      owner: 'chrisirhc',
       repo: 'super-productivity',
       private: false,
       releaseType: 'release',

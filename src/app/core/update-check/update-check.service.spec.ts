@@ -188,7 +188,7 @@ describe('desktop update ownership and legacy-checker coexistence', () => {
     expect(service.state().status).toBe('error');
     banner.open.calls.mostRecent().args[0].action!.fn();
     expect(window.ea.openExternalUrl).toHaveBeenCalledWith(
-      'https://super-productivity.com/download/',
+      'https://github.com/chrisirhc/super-productivity/releases/latest',
     );
     expect(coordinator.beginInstall()).toBeFalse();
   });
@@ -251,7 +251,7 @@ describe('desktop update ownership and legacy-checker coexistence', () => {
     expect(service.state().isAutomaticCheckEnabled).toBeFalse();
     banner.open.calls.mostRecent().args[0].action?.fn();
     expect(window.ea.openExternalUrl).toHaveBeenCalledWith(
-      'https://super-productivity.com/download/',
+      'https://github.com/chrisirhc/super-productivity/releases/latest',
     );
     expect(localStorage.getItem(LS.UPDATE_CHECK_DISMISSED_VERSION)).toBe('v20.3.0');
   });

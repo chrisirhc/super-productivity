@@ -176,7 +176,7 @@ test('manual checking uses only the fixed public endpoint without cookies or ide
   const [url, options] = f.fetches[0];
   assert.equal(
     url,
-    'https://api.github.com/repos/super-productivity/super-productivity/releases/latest',
+    'https://api.github.com/repos/chrisirhc/super-productivity/releases/latest',
   );
   assert.deepEqual(options.headers, { Accept: 'application/vnd.github+json' });
   assert.equal(options.credentials, 'omit');

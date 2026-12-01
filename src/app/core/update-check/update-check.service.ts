@@ -21,7 +21,8 @@ import { isUpdateCheckPossible } from './is-update-check-possible.util';
 import { DesktopUpdateShutdownService } from './desktop-update-shutdown.service';
 import { DesktopUpdateBridgeService } from './desktop-update-bridge.service';
 
-const DOWNLOAD_PAGE_URL = 'https://super-productivity.com/download/';
+const DOWNLOAD_PAGE_URL =
+  'https://github.com/chrisirhc/super-productivity/releases/latest';
 
 /** UI facade only: main owns all desktop scheduling, consent and release requests. */
 @Injectable({ providedIn: 'root' })

@@ -1,0 +1,124 @@
+# Isolated macOS updater experiment
+
+This branch is a local test harness, **not an upstream PR**. It builds signed,
+non-notarized Intel macOS A (20.2.0) and B (20.2.1) from the same updater source.
+It does not yet test updating into a B that lacks updater code.
+
+## Isolation and trust boundaries
+
+- Worktree: `/Users/chris/code/super-productivity-updater-e2e`.
+- Branch: `test/fork-macos-updater`, based on `dab906354f`.
+- Bundle ID: `dev.b65.super-productivity.updater-e2e`.
+- Product name: `Super Productivity Updater E2E`.
+- Package name: `super-productivity-updater-e2e`.
+- Both possible default profile names differ from the normal app. Verify the
+  actual running profile before adding data or invoking installation. Do not
+  copy a production profile or provide sync/integration credentials.
+- All updater metadata, downloads, fallback links and publishing configuration
+  point at `chrisirhc/super-productivity`, never upstream.
+- Only `build/electron-builder.updater-e2e.cjs` sets the experimental build
+  approval to 1 and notarization to false. Production YAML remains approved=0
+  and notarize=true; production release validation is unchanged.
+- A valid Developer ID Application identity is mandatory. No ad-hoc fallback.
+- Upstream provisioning-profile configuration and the ASAR file inclusion are
+  removed. Keep this test worktree free of `.provisionprofile` files, since the
+  signing library otherwise auto-discovers profiles in its working directory.
+- A and B use the same signing identity. Verify their actual team IDs, signatures,
+  bundle IDs, versions, architectures and hashes before execution/publication.
+- Initial test is signed replacement mechanics, not notarization or distribution
+  acceptance. Normal signing may request an Apple timestamp; no app binary is
+  submitted for notarization. Do not disable Gatekeeper or signature verification.
+  Stop and record any OS trust block.
+- Building does not publish, install or launch anything. No Actions secrets or
+  App Store Connect API key are needed for these local builds.
+
+## 1. Make a signing identity available
+
+`security find-identity -v -p codesigning` currently reports zero valid identities.
+
+If an existing Developer ID Application identity is available on another Mac,
+import its encrypted `.p12` into the login Keychain locally. Do not send its
+password or private key through chat, Git or a public artifact.
+
+Otherwise, the simplest bootstrap is Xcode Settings > Accounts > your paid
+Developer team > Manage Certificates > + > Developer ID Application. Complete
+Apple login/2FA and Keychain authorization yourself. Do not revoke existing
+certificates to make room; stop if the team has reached its certificate limit.
+
+For a CLI-generated CSR instead, run in an interactive terminal:
+
+```sh
+cd /Users/chris/code/super-productivity-updater-e2e
+npm run updater:e2e:csr
+```
+
+This creates a passphrase-encrypted private key and public CSR outside Git under
+`~/.config/super-productivity-updater-e2e/signing/`. Upload only the `.csr` at
+<https://developer.apple.com/account/resources/certificates/add>, selecting
+Developer ID Application. Issuance still requires your authenticated Apple
+account. The downloaded certificate must be combined with its matching private
+key and imported locally before signing; downloading a certificate alone does
+not create a usable signing identity. The Xcode route avoids that manual import.
+
+No notarization credentials or App Store Connect API key are required here.
+
+## 2. Build locally
+
+Select the public SHA-1 certificate selector shown by `security find-identity`,
+not a secret/private key. Use the same selector for both stages:
+
+```sh
+export SP_UPDATER_E2E_IDENTITY='<40-character Developer ID certificate selector>'
+npm run updater:e2e:build -- a
+npm run updater:e2e:build -- b
+```
+
+Outputs are `.tmp/updater-e2e/a/` and `.tmp/updater-e2e/b/`, including signed ZIPs,
+DMGs and `latest-mac.yml`. Builds always pass `--publish never`. The script
+briefly adjusts this disposable worktree's package version so frontend and native
+versions match, restoring the exact original file in `finally`. Do not build
+concurrently or edit `package.json` during a build. After a forced process kill,
+inspect `git diff -- package.json` before proceeding.
+
+## 3. Release and execute — not performed yet
+
+Before any push/tag/release, disable Actions **on this fork only**, or explicitly
+audit and disable every unrelated workflow it could trigger. Inspection on
+2026-12-01 found Actions enabled but zero registered workflows; pushing workflow
+files may change that. Do not assume zero workflows remains safe after a push.
+Do not upload local signing keys as repository secrets.
+
+Publish B only to `chrisirhc/super-productivity`, with a stable semver tag and a
+published, non-prerelease release. MacUpdater cannot use a draft or a DMG-only
+release. Label the release as an isolated, non-notarized x64 experiment, not a
+production download. Verify feed asset hashes and signatures before publishing.
+Do not replace existing tags or published releases; choose fresh test versions
+if these versions already exist.
+
+Install A under a distinct writable Applications path, such as
+`~/Applications/Super Productivity Updater E2E.app`. Verify default profile,
+executable path and bundle identity before proceeding. Never target the normal
+app installation. Use only disposable tasks and no sync credentials.
+
+Exercise opt-in check, download, cancel/retry and explicit restart. Record native
+A/B versions and actual task/time persistence after B launches. Check failed
+handoff recovery and normal quit behavior. Before invoking the installer,
+establish that no second process/profile can retain writers to the test
+installation. A different bundle ID/profile does not by itself prove exclusive
+ownership; native execution remains blocked until that check is established.
+
+This does not satisfy notarized/Gatekeeper distribution, Apple Silicon, Windows,
+production signer continuity or general multiple-process acceptance. Leave
+upstream approval at zero.
+
+## Validation so far
+
+- Real electron-builder config inheritance/schema validation passes. A regression
+  test caught inherited publishing arrays retaining a second provider; the test
+  config now replaces those arrays before builder merges configuration.
+- Tool and Electron suites pass; all 25 update-check Angular tests pass.
+- Changed TypeScript/CJS files pass `checkFile`; full typecheck passes.
+- A real missing-certificate build attempt fails before modifying `package.json`
+  or starting a build; there is no unsigned fallback. CSR script syntax passes.
+- No signing identity, signed build, certificate issuance, native installation,
+  release publication or remote workflow execution has occurred.
