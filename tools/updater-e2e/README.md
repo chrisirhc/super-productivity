@@ -69,6 +69,12 @@ No notarization credentials or App Store Connect API key are required here.
 
 ## 2. Build locally
 
+Use a physical `node_modules` in this worktree (`npm ci`, or a local filesystem
+clone of the identical installed tree). Do not symlink it to another checkout:
+a real signed launch reproduced missing transitive packages with that layout.
+The test after-pack hook now audits required runtime package closure before
+signing; build-only `electron/scripts/` files are excluded from the archive.
+
 Select the public SHA-1 certificate selector shown by `security find-identity`,
 not a secret/private key. Use the same selector for both stages:
 
@@ -132,8 +138,22 @@ upstream approval at zero.
 - First signed A/B pair built and passed actual native signature verification of
   ZIP apps, signed DMGs and their mounted apps; certificate fingerprint/team,
   x64 architecture, versions, artifact sizes/SHA-512 and fork feeds matched.
-  ASAR require validation passed (11 packages). Neither app was launched.
+  The original ASAR check passed, but it checked exclusions/relative imports,
+  not runtime dependency closure. That result did not establish launchability.
 - A prelaunch audit found the normal URL-protocol registration attempt. It is
   removed on this test branch; rebuilt artifacts must pass the same checks.
-- No notarization, native installation, release publication or remote workflow
-  execution has occurred. Upstream approval remains zero.
+- Both rebuilt archives passed signatures/hashes and the URL-handler check.
+  A was copied to the distinct `~/Applications` path and launched normally via
+  LaunchServices. Startup failed before creating its profile: `jsonfile` could
+  not load `universalify` (and other required transitive modules were missing).
+  Node-inspector diagnostics confirmed an application packaging error, not a
+  Gatekeeper rejection. No updater handoff occurred; the failed process stopped.
+- Required package-closure tests first reproduced three false passes in the
+  original verifier (missing direct, transitive and host-fallback dependencies).
+  The verifier now rejects the real broken archive with 20 missing runtime
+  dependencies, and separately identified the dev-only build script to prune.
+- Fork Actions are disabled; test branch `test/fork-macos-updater` was pushed
+  only to `chrisirhc/super-productivity`; zero workflow runs were triggered.
+- Physical dependency-tree rebuild and launch acceptance remain pending. No
+  notarization, release publication or native updater installation has occurred.
+  Upstream approval remains zero.

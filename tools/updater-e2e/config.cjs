@@ -31,6 +31,7 @@ const createConfig = (stage, identity) => {
     appId: 'dev.b65.super-productivity.updater-e2e',
     productName: 'Super Productivity Updater E2E',
     forceCodeSigning: true,
+    afterPack: './tools/updater-e2e/after-pack.cjs',
     artifactName: 'sp-updater-e2e-${version}-${arch}.${ext}',
     extraMetadata: {
       ...base.extraMetadata,
