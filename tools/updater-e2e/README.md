@@ -95,7 +95,7 @@ versions match, restoring the exact original file in `finally`. Do not build
 concurrently or edit `package.json` during a build. After a forced process kill,
 inspect `git diff -- package.json` before proceeding.
 
-## 3. Release and execute — not performed yet
+## 3. Release and execute — awaiting native restart confirmation
 
 Before any push/tag/release, disable Actions **on this fork only**, or explicitly
 audit and disable every unrelated workflow it could trigger. Inspection on
@@ -154,6 +154,26 @@ upstream approval at zero.
   dependencies, and separately identified the dev-only build script to prune.
 - Fork Actions are disabled; test branch `test/fork-macos-updater` was pushed
   only to `chrisirhc/super-productivity`; zero workflow runs were triggered.
-- Physical dependency-tree rebuild and launch acceptance remain pending. No
-  notarization, release publication or native updater installation has occurred.
-  Upstream approval remains zero.
+- Physical dependency-tree rebuild succeeded from `60650c05e2`. Both rebuilt
+  ZIPs/DMGs passed actual signatures, mounted-app verification, certificate/team,
+  hashes, versions, fork feeds, disabled production protocol registration and
+  required package closure (39 runtime manifests). A now launches normally.
+- A's verified running profile is
+  `/Users/chris/Library/Application Support/Super Productivity Updater E2E`;
+  initial checks/downloads were both off and capability was `self-install`.
+- A disposable task was created through the UI, tracked briefly, then paused.
+  Actual BackupService UI export records task `K3ibRZ-lUnPmx3KhGOLXt`,
+  `timeSpent = 121999`, `timeEstimate = 300000`, and day `2026-12-02`.
+  Full backups remain local; no real user data/sync credentials were supplied.
+- B is published only on the fork:
+  <https://github.com/chrisirhc/super-productivity/releases/tag/v20.2.1>.
+  All five uploaded asset sizes and GitHub SHA-256 digests matched local files
+  before the draft was published as stable. No published assets were replaced.
+- Automatic checks/downloads were enabled through A's owning setting. The real
+  fork check/download reached `ready`, version `20.2.1`, download 100%.
+- A single test main process was verified across profiles before requesting
+  restart through the trusted UI. This is operational isolation, not a general
+  cross-profile admission proof. The native Save and restart confirmation is
+  waiting for the user; no native updater replacement is claimed yet.
+- No notarization or upstream publication/approval occurred. Fork Actions remain
+  disabled with zero workflow runs. Upstream approval remains zero.
