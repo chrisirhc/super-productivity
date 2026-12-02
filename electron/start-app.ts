@@ -26,10 +26,7 @@ import { quitApp, showOrFocus } from './various-shared';
 import { closeWinAndQuit, createWindow, getIsAppReady } from './main-window';
 import { IdleTimeHandler } from './idle-time-handler';
 import { destroyTaskWidget } from './task-widget/task-widget';
-import {
-  initializeProtocolHandling,
-  processPendingProtocolUrls,
-} from './protocol-handler';
+import { processPendingProtocolUrls } from './protocol-handler';
 import {
   getIsQuiting,
   getIsDesktopUpdateHandoff,
@@ -70,8 +67,8 @@ let mainWin: BrowserWindow;
 let idleTimeHandler: IdleTimeHandler;
 
 export const startApp = (): void => {
-  // Initialize protocol handling (registers second-instance listener for URL forwarding)
-  initializeProtocolHandling(IS_DEV, app, () => mainWin);
+  // Fork experiment: do not register or claim the production URL scheme.
+  // Native updater relaunch does not require custom-protocol handling.
 
   // LOAD IPC STUFF
   initIpcInterfaces();

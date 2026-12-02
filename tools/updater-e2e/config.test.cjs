@@ -83,6 +83,14 @@ test('the real builder merges and validates the isolated config without inheriti
   }
 });
 
+test('the isolated experiment does not claim the production URL protocol at startup', () => {
+  const startup = readFileSync(
+    path.resolve(__dirname, '../../electron/start-app.ts'),
+    'utf8',
+  );
+  assert.doesNotMatch(startup, /\binitializeProtocolHandling\s*\(/);
+});
+
 test('ad-hoc, missing, development and absent signing identities are rejected', () => {
   for (const invalid of [undefined, '-', '', 'Apple Development: Someone']) {
     assert.throws(() => createConfig('a', invalid), /certificate SHA-1/);

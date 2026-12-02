@@ -14,6 +14,8 @@ It does not yet test updating into a B that lacks updater code.
 - Both possible default profile names differ from the normal app. Verify the
   actual running profile before adding data or invoking installation. Do not
   copy a production profile or provide sync/integration credentials.
+- Startup does not register the normal app's URL protocol. The experiment cannot
+  claim its link handler; native updater relaunch does not need this protocol.
 - All updater metadata, downloads, fallback links and publishing configuration
   point at `chrisirhc/super-productivity`, never upstream.
 - Only `build/electron-builder.updater-e2e.cjs` sets the experimental build
@@ -34,7 +36,10 @@ It does not yet test updating into a B that lacks updater code.
 
 ## 1. Make a signing identity available
 
-`security find-identity -v -p codesigning` currently reports zero valid identities.
+As of 2026-12-02, `security find-identity -v -p codesigning` reports one valid
+Developer ID Application identity after the matching `.p12` was imported. A
+standalone signing probe verifies successfully. Private-key authorization was
+completed interactively; no private keys/passwords were sent through chat.
 
 If an existing Developer ID Application identity is available on another Mac,
 import its encrypted `.p12` into the login Keychain locally. Do not send its
@@ -72,6 +77,10 @@ export SP_UPDATER_E2E_IDENTITY='<40-character Developer ID certificate selector>
 npm run updater:e2e:build -- a
 npm run updater:e2e:build -- b
 ```
+
+Run these commands in an interactive Terminal session if signing from the
+background agent waits for authorization. This session successfully signed the
+first A/B pair; no Keychain ACLs or OS trust settings were changed by scripts.
 
 Outputs are `.tmp/updater-e2e/a/` and `.tmp/updater-e2e/b/`, including signed ZIPs,
 DMGs and `latest-mac.yml`. Builds always pass `--publish never`. The script
@@ -120,5 +129,11 @@ upstream approval at zero.
 - Changed TypeScript/CJS files pass `checkFile`; full typecheck passes.
 - A real missing-certificate build attempt fails before modifying `package.json`
   or starting a build; there is no unsigned fallback. CSR script syntax passes.
-- No signing identity, signed build, certificate issuance, native installation,
-  release publication or remote workflow execution has occurred.
+- First signed A/B pair built and passed actual native signature verification of
+  ZIP apps, signed DMGs and their mounted apps; certificate fingerprint/team,
+  x64 architecture, versions, artifact sizes/SHA-512 and fork feeds matched.
+  ASAR require validation passed (11 packages). Neither app was launched.
+- A prelaunch audit found the normal URL-protocol registration attempt. It is
+  removed on this test branch; rebuilt artifacts must pass the same checks.
+- No notarization, native installation, release publication or remote workflow
+  execution has occurred. Upstream approval remains zero.
