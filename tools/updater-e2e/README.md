@@ -95,7 +95,7 @@ versions match, restoring the exact original file in `finally`. Do not build
 concurrently or edit `package.json` during a build. After a forced process kill,
 inspect `git diff -- package.json` before proceeding.
 
-## 3. Release and execute — awaiting native restart confirmation
+## 3. Release and execute — native Intel A→B passed (2026-12-03)
 
 Before any push/tag/release, disable Actions **on this fork only**, or explicitly
 audit and disable every unrelated workflow it could trigger. Inspection on
@@ -173,7 +173,21 @@ upstream approval at zero.
   fork check/download reached `ready`, version `20.2.1`, download 100%.
 - A single test main process was verified across profiles before requesting
   restart through the trusted UI. This is operational isolation, not a general
-  cross-profile admission proof. The native Save and restart confirmation is
-  waiting for the user; no native updater replacement is claimed yet.
-- No notarization or upstream publication/approval occurred. Fork Actions remain
+  cross-profile admission proof. The user approved native Save and restart;
+  Squirrel replaced A and launched B under a new process.
+- Actual installed version **20.2.1**, strict/deep signature and signing team
+  passed. Installed ASAR bytes exactly match the signed B candidate.
+- Native relaunch omitted the diagnostic port. After a normal quit and cold
+  relaunch, a second real BackupService UI export preserved the **entire task
+  object**, including the same ID, **121999 ms** total/per-day time and
+  **300000 ms** estimate. Local check/download consent remained enabled.
+- The tracked task was paused before handoff. This does not prove native active
+  timer cutoffs, signature rejection/recovery, destination without updater,
+  custom-profile launch-argument continuity, notarized distribution, production
+  signer continuity, Windows/Apple Silicon or general multi-process ownership.
+- After verification, automatic checks/downloads were deliberately disabled in
+  the test profile and B quit normally. Installation and fixture data remain
+  available for inspection; full fixture backups stay local.
+- [Native acceptance evidence](https://static.slt.b65.dev/super-productivity-updater-native-acceptance.json).
+  No notarization or upstream publication/approval occurred. Fork Actions remain
   disabled with zero workflow runs. Upstream approval remains zero.
