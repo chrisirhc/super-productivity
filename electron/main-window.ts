@@ -1,6 +1,10 @@
 import windowStateKeeper from 'electron-window-state';
 import { BeforeCloseTracker } from './before-close-tracker';
 import {
+  beforeDesktopUpdateClose,
+  interceptDesktopUpdateClose,
+} from './desktop-update-shutdown';
+import {
   App,
   BrowserWindow,
   BrowserWindowConstructorOptions,
@@ -862,6 +866,7 @@ const appCloseHandler = (app: App): void => {
   beforeClose = new BeforeCloseTracker();
 
   const _quitApp = (): void => {
+    if (interceptDesktopUpdateClose()) return;
     resetBeforeCloseAttempt();
     setIsQuiting(true);
     // Destroy task widget before closing main window to ensure window-all-closed fires
@@ -901,6 +906,7 @@ const appCloseHandler = (app: App): void => {
       beforeClose.request?.ids,
     );
     if (!getIsQuiting()) {
+      beforeDesktopUpdateClose();
       if (getIsMinimizeToTray() && !getIsQuitRequested()) {
         const indicator = ensureIndicator();
         if (indicator) {

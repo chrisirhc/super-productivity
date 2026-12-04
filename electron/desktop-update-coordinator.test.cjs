@@ -18,6 +18,9 @@ const fixture = (overrides = {}) => {
   const states = [];
   const saves = [];
   let fetches = 0;
+  let downloads = 0;
+  let downloadSignal;
+  const { download = async () => {}, ...dependencies } = overrides;
   const coordinator = new DesktopUpdateCoordinator({
     capability: 'manual-download',
     currentVersion: '20.2.0',
@@ -29,6 +32,12 @@ const fixture = (overrides = {}) => {
       fetches++;
       return { tag_name: 'v20.3.0' };
     },
+    download: async (signal, progress) => {
+      downloads++;
+      downloadSignal = signal;
+      progress(50);
+      await download(signal, progress);
+    },
     onState: (state) => states.push(state),
     now: () => now,
     random: () => 0,
@@ -37,7 +46,7 @@ const fixture = (overrides = {}) => {
       timers.add(timer);
       return () => timers.delete(timer);
     },
-    ...overrides,
+    ...dependencies,
   });
   return {
     coordinator,
@@ -45,6 +54,8 @@ const fixture = (overrides = {}) => {
     states,
     saves,
     fetches: () => fetches,
+    downloads: () => downloads,
+    signal: () => downloadSignal,
     advance: async (ms) => {
       now += ms;
       for (const timer of [...timers]) {
@@ -68,6 +79,53 @@ for (const value of [undefined, null, {}, true, { isAutomaticCheckEnabled: 'true
     assert.equal(f.timers.size, 0);
   });
 }
+
+test('install admission stays unsafe through pending and failed preference saves until a retry persists', async () => {
+  const gate = deferred();
+  let fail = false;
+  const f = fixture({
+    savePreferences: async () => {
+      await gate.promise;
+      if (fail) throw new Error('synthetic save failure');
+    },
+  });
+  await f.coordinator.init();
+  assert.equal(f.coordinator.hasUnpersistedPreferences(), false);
+  const enable = f.coordinator.setAutomaticChecks(true);
+  assert.equal(f.coordinator.hasUnpersistedPreferences(), true);
+  gate.resolve();
+  await enable;
+  assert.equal(f.coordinator.hasUnpersistedPreferences(), false);
+  fail = true;
+  await assert.rejects(f.coordinator.setAutomaticChecks(false));
+  assert.equal(f.coordinator.hasUnpersistedPreferences(), true);
+  fail = false;
+  await f.coordinator.setAutomaticChecks(false);
+  assert.equal(f.coordinator.hasUnpersistedPreferences(), false);
+  f.coordinator.dispose();
+});
+
+test('an earlier enable save cannot clear a queued opt-out durability requirement', async () => {
+  const first = deferred();
+  const last = deferred();
+  let saves = 0;
+  const f = fixture({
+    savePreferences: async () => {
+      await (++saves === 1 ? first.promise : last.promise);
+    },
+  });
+  await f.coordinator.init();
+  const enable = f.coordinator.setAutomaticChecks(true);
+  await drain();
+  const disable = f.coordinator.setAutomaticChecks(false);
+  first.resolve();
+  await enable;
+  assert.equal(f.coordinator.hasUnpersistedPreferences(), true);
+  last.resolve();
+  await disable;
+  assert.equal(f.coordinator.hasUnpersistedPreferences(), false);
+  f.coordinator.dispose();
+});
 
 test('one local opt-in starts one delayed schedule; opt-out cancels future checks', async () => {
   const f = fixture();
@@ -264,6 +322,95 @@ for (const channel of ['win-store', 'mac-store', 'linux-snap', null]) {
     assert.equal(f.timers.size, 0);
   });
 }
+
+for (const scope of [undefined, false, 'true']) {
+  test(`old checks-only consent with scope ${scope} never becomes download consent`, async () => {
+    const f = fixture({
+      capability: 'self-install',
+      loadPreferences: async () => ({
+        isAutomaticCheckEnabled: true,
+        isAutomaticDownloadEnabled: scope,
+      }),
+    });
+    await f.coordinator.init();
+    assert.equal(f.coordinator.getState().isAutomaticCheckEnabled, false);
+    assert.equal(f.coordinator.getState().isAutomaticDownloadEnabled, false);
+    assert.equal(f.timers.size, 0);
+    assert.equal(f.downloads(), 0);
+  });
+}
+
+test('fresh scoped consent schedules and downloads once, never installs', async () => {
+  const f = fixture({ capability: 'self-install' });
+  await f.coordinator.setAutomaticChecks(true, true);
+  assert.equal(f.saves.at(-1).isAutomaticDownloadEnabled, true);
+  assert.equal(f.fetches(), 0);
+  [...f.timers][0].callback();
+  await drain();
+  assert.equal(f.downloads(), 1);
+  assert.equal(f.coordinator.getState().status, 'ready');
+  assert.equal(f.coordinator.getState().isAutomaticDownloadEnabled, true);
+  await f.coordinator.check(true);
+  assert.equal(f.fetches(), 1, 'ready candidate cannot be replaced under the installer');
+});
+
+test('manual check and download grant no background consent; install requires ready', async () => {
+  const f = fixture({ capability: 'self-install' });
+  assert.equal(f.coordinator.beginInstall(), false);
+  await f.coordinator.check(true);
+  assert.equal(f.coordinator.beginInstall(), false);
+  await f.coordinator.download();
+  assert.equal(f.downloads(), 1);
+  assert.equal(f.coordinator.getState().isAutomaticCheckEnabled, false);
+  assert.equal(f.coordinator.getState().isAutomaticDownloadEnabled, false);
+  assert.equal(f.coordinator.beginInstall(), true);
+  assert.equal(f.coordinator.beginInstall(), false);
+  assert.equal(f.coordinator.getState().status, 'preparingInstall');
+  f.coordinator.setInstallStatus('nativeHandoffPending');
+  f.coordinator.setInstallStatus('nativeHandoffUncertain');
+  assert.equal(f.coordinator.getState().status, 'nativeHandoffUncertain');
+});
+
+for (const cancel of ['cancel', 'opt-out', 'dispose']) {
+  test(`${cancel} cancels an in-flight download and suppresses late readiness`, async () => {
+    let complete;
+    const f = fixture({
+      capability: 'self-install',
+      download: () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    });
+    await f.coordinator.check(true);
+    const pending = f.coordinator.download();
+    await drain();
+    await f.coordinator.check(true);
+    assert.equal(f.fetches(), 1);
+    assert.equal(f.coordinator.getState().status, 'downloading');
+    if (cancel === 'cancel') f.coordinator.cancelDownload();
+    else if (cancel === 'opt-out') await f.coordinator.setAutomaticChecks(false);
+    else f.coordinator.dispose();
+    assert.equal(f.signal().aborted, true);
+    complete();
+    await pending;
+    assert.notEqual(f.coordinator.getState().status, 'ready');
+    assert.equal(f.coordinator.beginInstall(), false);
+  });
+}
+
+test('download failure leaves manual recovery possible without arming installation', async () => {
+  const f = fixture({
+    capability: 'self-install',
+    download: async () => {
+      throw new Error('signature mismatch with private/path');
+    },
+  });
+  await f.coordinator.check(true);
+  await f.coordinator.download();
+  assert.equal(f.coordinator.getState().status, 'error');
+  assert.equal(f.coordinator.beginInstall(), false);
+  assert.equal(JSON.stringify(f.coordinator.getState()).includes('private/path'), false);
+});
 
 test('only verified direct installs gain self-install capability; other channels retain their owner', () => {
   const capability = (channel, options = {}) =>

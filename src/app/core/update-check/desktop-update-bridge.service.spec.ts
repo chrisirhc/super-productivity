@@ -14,6 +14,12 @@ describe('DesktopUpdateBridgeService', () => {
     api = jasmine.createSpyObj<DesktopUpdateElectronApi>('privateUpdater', [
       'checkDesktopUpdates',
       'setDesktopAutomaticUpdates',
+      'downloadDesktopUpdate',
+      'cancelDesktopUpdate',
+      'installDesktopUpdate',
+      'onDesktopUpdatePrepare',
+      'commitDesktopUpdateShutdown',
+      'failDesktopUpdatePreparation',
     ]);
     consume = jasmine
       .createSpy('consume')
@@ -37,9 +43,25 @@ describe('DesktopUpdateBridgeService', () => {
     expect(consume()).toBeNull();
     expect(Object.values(bridge)).not.toContain(api);
     bridge.checkDesktopUpdates();
-    bridge.setDesktopAutomaticUpdates(true);
+    bridge.setDesktopAutomaticUpdates(true, 'checks-and-downloads');
+    bridge.downloadDesktopUpdate();
+    bridge.cancelDesktopUpdate();
+    bridge.installDesktopUpdate();
+    const listener = (): void => {};
+    bridge.onDesktopUpdatePrepare(listener);
+    bridge.commitDesktopUpdateShutdown('one-shot-token');
+    bridge.failDesktopUpdatePreparation('stale-token');
     expect(api.checkDesktopUpdates).toHaveBeenCalledTimes(1);
-    expect(api.setDesktopAutomaticUpdates).toHaveBeenCalledOnceWith(true);
+    expect(api.setDesktopAutomaticUpdates).toHaveBeenCalledOnceWith(
+      true,
+      'checks-and-downloads',
+    );
+    expect(api.downloadDesktopUpdate).toHaveBeenCalledTimes(1);
+    expect(api.cancelDesktopUpdate).toHaveBeenCalledTimes(1);
+    expect(api.installDesktopUpdate).toHaveBeenCalledTimes(1);
+    expect(api.onDesktopUpdatePrepare).toHaveBeenCalledOnceWith(listener);
+    expect(api.commitDesktopUpdateShutdown).toHaveBeenCalledOnceWith('one-shot-token');
+    expect(api.failDesktopUpdatePreparation).toHaveBeenCalledOnceWith('stale-token');
   });
 
   it('never claims a capability in a web build', () => {
