@@ -11,6 +11,8 @@ Finish any text edit before starting.
 
 > [!NOTE]
 > Not released yet: device-local release checks ship in the first stable release after v20.2.0.
+>
+> In-app installation remains approval-gated; use the manual route when your build does not offer it.
 
 ## Check for a release
 
@@ -34,13 +36,33 @@ For a direct installation:
 
 Keep the app's data folder when replacing the app.
 
-## Choose background checks
+## Install from an approved in-app build
+
+Use this route only when the app offers in-app download and restart actions.
+
+1. Choose "Download" in the update notice if the update has not downloaded yet.
+2. Wait for "Restart to update".
+3. Choose "Restart to update" when you are ready to stop working.
+4. Choose "Save and restart" in the confirmation dialog.
+
+To postpone installation, dismiss the notice or cancel the confirmation.
+To return to a downloaded update, choose "Check for updates" again.
+To stop a download or cancel preparation, choose "Cancel" before native installation starts.
+
+If "Update canceled" appears, resolve the save or close failure before retrying.
+Check whether task tracking paused before continuing work.
+If a preference save failed, retry that setting change before trying installation again.
+
+If "The update could not finish" appears, choose "Restart app" to recover.
+After relaunch, check the running version before trying again.
+The installer could have finished during recovery.
+
+## Choose background activity
 
 1. Open Settings → Miscellaneous.
 2. Enable or disable the update control shown for your installation.
 
-This permission allows release checks only.
-See the [control's permission scope](../reference/desktop-updates.md#settings) for details.
+Check the [control's permission scope](../reference/desktop-updates.md#settings) before enabling it.
 
 ## Verify the update
 

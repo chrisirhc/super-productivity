@@ -16,6 +16,7 @@ const { NsisUpdater } = require('electron-updater');
 require('ts-node/register/transpile-only');
 const { configureUpdateEngine } = require('./update-engine.ts');
 const { DesktopUpdateEngine } = require('./desktop-update-engine.ts');
+const { DesktopUpdateCoordinator } = require('./desktop-update-coordinator.ts');
 
 // Exercise the installed engine/provider/cache/hash pipeline over real HTTP.
 // Only Electron's transport and OS signature verification are substituted;
@@ -160,14 +161,26 @@ for (const previousCandidate of [false, true]) {
     // Test-only fixed-feed transport substitution. Keep the actual upstream
     // availability decision, including its retained old provider descriptor.
     engine._updater = updater;
-    const signal = new AbortController().signal;
+    const coordinator = new DesktopUpdateCoordinator({
+      capability: 'self-install',
+      currentVersion: '1.0.0',
+      loadPreferences: async () => ({}),
+      savePreferences: async () => {},
+      fetchLatest: (signal) => engine.check(signal),
+      download: (signal, onProgress) => engine.download(signal, onProgress),
+      onState: () => {},
+    });
+    t.after(() => coordinator.dispose());
     if (previousCandidate) {
-      assert.equal((await engine.check(signal)).tag_name, '2.0.0');
+      assert.equal((await coordinator.check(true)).status, 'available');
       release.version = '3.0.0';
     }
     release.minimumSystemVersion = '9999.0.0';
-    assert.equal((await engine.check(signal)).tag_name, '1.0.0');
-    await assert.rejects(engine.download(signal, () => {}));
+    const state = await coordinator.check(true);
+    assert.equal(state.status, 'upToDate');
+    assert.equal(state.version, '1.0.0');
+    await coordinator.download();
+    await assert.rejects(engine.download(new AbortController().signal, () => {}));
     assert.equal(
       requests.some((request) => request.url.includes('.exe')),
       false,

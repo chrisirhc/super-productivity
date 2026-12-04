@@ -170,8 +170,30 @@ published feed or binary; the build refuses an already published tag and GitHub
 release immutability remains the final enforcement.
 
 **Artifact validation is not signed-upgrade acceptance.**
-This validation does not activate application self-installation or establish
-native upgrade, data preservation or cross-profile ownership acceptance.
+`extraMetadata.desktopUpdateBuild` remains `0`: production builds do not
+self-install. Do not approve `1` until signed Windows x64/ARM64 and macOS
+Intel/Apple Silicon A→B tests prove installation, signature rejection, task/time
+preservation, and sole installation ownership across other processes/profiles.
+Synthetic installer tests and an unsigned packaged smoke pass do not meet this
+gate. Current evidence and open acceptance gaps are tracked in the
+[desktop updater plan](plans/2026-11-30-electron-auto-update.md).
+The maintainer promoting the stable draft owns this evidence, the pinned updater
+privacy patch and the signed architecture matrix. Revalidate the patch and its
+negative privacy tests whenever the engine changes; do not treat a dependency
+version bump as maintenance-free. Record platform/build/profile details and the
+acceptance result with the release before approving self-install metadata.
+
+Approved direct builds still require fresh installation-local check/download
+consent; older checks-only consent must not become permission to download.
+Restart always requires an explicit action. Per-machine Windows, portable,
+AppImage and store/package-managed installations retain manual/external ownership.
+`SP_DISABLE_UPDATES=1` disables all updater requests. After irreversible native
+handoff, errors/timeouts require a fresh-process restart, not resumed editing or
+an in-process retry. Pending or failed device-local permission saves block both
+confirmed installation and the synchronous final commit; restarting must not
+restore an earlier opt-in. No task schema, sync wire or plugin API migration is involved.
+User-facing controls and recovery steps live in the [desktop update reference](public/reference/desktop-updates.md)
+and [update guide](public/how-to/update-the-desktop-app.md).
 
 ## What publishing the GitHub release triggers
 

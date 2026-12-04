@@ -24,8 +24,35 @@ export class DesktopUpdateBridgeService {
     return this._requireApi().checkDesktopUpdates();
   }
 
-  setDesktopAutomaticUpdates(isEnabled: boolean): Promise<DesktopUpdateState> {
-    return this._requireApi().setDesktopAutomaticUpdates(isEnabled);
+  setDesktopAutomaticUpdates(
+    isEnabled: boolean,
+    scope?: 'checks-and-downloads',
+  ): Promise<DesktopUpdateState> {
+    return this._requireApi().setDesktopAutomaticUpdates(isEnabled, scope);
+  }
+
+  downloadDesktopUpdate(): Promise<DesktopUpdateState> {
+    return this._requireApi().downloadDesktopUpdate();
+  }
+
+  cancelDesktopUpdate(): Promise<DesktopUpdateState> {
+    return this._requireApi().cancelDesktopUpdate();
+  }
+
+  installDesktopUpdate(): Promise<DesktopUpdateState> {
+    return this._requireApi().installDesktopUpdate();
+  }
+
+  onDesktopUpdatePrepare(listener: (token: string) => void): () => void {
+    return this._requireApi().onDesktopUpdatePrepare(listener);
+  }
+
+  commitDesktopUpdateShutdown(token: string): void {
+    this._requireApi().commitDesktopUpdateShutdown(token);
+  }
+
+  failDesktopUpdatePreparation(token: string): void {
+    this._requireApi().failDesktopUpdatePreparation(token);
   }
 
   private _requireApi(): DesktopUpdateElectronApi {
