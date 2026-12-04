@@ -2,6 +2,10 @@ appId: superProductivity
 productName: Super Productivity
 artifactName: ${name}-${arch}.${ext}
 
+extraMetadata:
+  # A build approval, not user consent; keep off until signed/native acceptance.
+  desktopUpdateBuild: 0
+
 files:
   - electron/**/*
   - '!electron/**/*.ts'
