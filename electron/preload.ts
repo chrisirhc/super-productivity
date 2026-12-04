@@ -27,6 +27,8 @@ import {
 } from './shared-with-frontend/preload-api';
 import { createOneShotApiConsumer } from './shared-with-frontend/one-shot-api-consumer';
 import { CertTrustElectronApi } from './shared-with-frontend/cert-trust-hosts';
+import { DesktopUpdateState } from './shared-with-frontend/desktop-update.model';
+import { DesktopUpdateElectronApi } from './shared-with-frontend/desktop-update-api.model';
 
 let pluginNodeExecutionApiConsumed = false;
 
@@ -43,7 +45,29 @@ const consumeCertTrustApi = createOneShotApiConsumer<CertTrustElectronApi>(() =>
     _invoke('SET_CERT_TRUSTED_HOSTS', hosts).then(() => undefined),
 }));
 
+// Main-frame checks cannot distinguish installed plugins from trusted code.
+// Startup must consume this before plugins run; never spread it onto window.ea.
+const consumeDesktopUpdateApi = createOneShotApiConsumer<DesktopUpdateElectronApi>(
+  () => ({
+    checkDesktopUpdates: () =>
+      _invoke(IPC.DESKTOP_UPDATE_CHECK) as Promise<DesktopUpdateState>,
+    setDesktopAutomaticUpdates: (isEnabled) =>
+      _invoke(IPC.DESKTOP_UPDATE_SET_AUTOMATIC, isEnabled) as Promise<DesktopUpdateState>,
+  }),
+);
+
 const ea: ElectronAPI = {
+  consumeDesktopUpdateApi: () => consumeDesktopUpdateApi(),
+  getDesktopUpdateState: () =>
+    _invoke(IPC.DESKTOP_UPDATE_GET_STATE) as Promise<DesktopUpdateState>,
+  onDesktopUpdateState: (listener) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      state: DesktopUpdateState,
+    ): void => listener(state);
+    ipcRenderer.on(IPC.DESKTOP_UPDATE_STATE, handler);
+    return () => ipcRenderer.removeListener(IPC.DESKTOP_UPDATE_STATE, handler);
+  },
   on: (channel: string, listener: (...args: unknown[]) => void) => {
     // NOTE: there is no proper way to unsubscribe apart from unsubscribing all
     ipcRenderer.on(channel, toPayloadOnlyIpcListener(listener));
