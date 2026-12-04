@@ -2,6 +2,11 @@ appId: superProductivity
 productName: Super Productivity
 artifactName: ${name}-${arch}.${ext}
 
+extraMetadata:
+  # Do not enable until signed A→B acceptance passes on Windows/macOS, including
+  # multiple-instance ownership. This is a build approval, not user consent.
+  desktopUpdateBuild: 0
+
 files:
   - electron/**/*
   - '!electron/**/*.ts'
@@ -47,6 +52,10 @@ beforePack: ./tools/beforePack.js
 afterPack: ./tools/afterPack.js
 
 win:
+  # Reference: v20.2.0 SignPath-signed setup certificate CN (verified 2026-11-30).
+  signtoolOptions:
+    publisherName: SignPath Foundation
+  verifyUpdateCodeSignature: true
   target:
     - target: nsis
       arch:
