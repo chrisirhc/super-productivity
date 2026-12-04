@@ -144,6 +144,35 @@ Releases are immutable once published: GitHub rejects later asset uploads, so a
 missing asset can only ship in a new version (v19.3.1 lost its universal DMG and
 `latest-mac.yml` this way, leaving DMG users on 19.3.0).
 
+### Desktop updater artifact and acceptance gates
+
+Stable tag builds now verify updater metadata before the draft can be published:
+
+```sh
+# Run on Windows after SignPath, alias creation, and metadata/blockmap regeneration.
+npm run verify:desktop-update-release -- windows .tmp/app-builds vX.Y.Z
+
+# Run on macOS after all signed DMGs and ZIPs containing notarized apps finish.
+# APPLE_TEAM_ID identifies the expected signing team; it is not a private key.
+npm run verify:desktop-update-release -- mac .tmp/app-builds vX.Y.Z
+```
+
+The CLI has no unsigned bypass. It checks final signed-byte size/SHA-512 and
+legacy metadata, Windows Authenticode/publisher and blockmap sizes, and macOS
+signing team and contained application identity/version, notarization/stapling and
+binary architectures. The builder staples the app, not its signed DMG container:
+the verifier checks each outer DMG signature, mounts it read-only, verifies its
+contained app, and detaches even on rejection. A failed detach fails validation;
+cleanup never recursively deletes a mount point. It uses the pinned MacUpdater's actual Intel/ARM64/Rosetta file
+selection: an ARM64 DMG can cause a universal-only ZIP to be filtered out, so
+publish all three ZIP architectures with the existing DMGs. Do not overwrite a
+published feed or binary; the build refuses an already published tag and GitHub
+release immutability remains the final enforcement.
+
+**Artifact validation is not signed-upgrade acceptance.**
+This validation does not activate application self-installation or establish
+native upgrade, data preservation or cross-profile ownership acceptance.
+
 ## What publishing the GitHub release triggers
 
 For a non-prerelease release, publishing the draft starts:
