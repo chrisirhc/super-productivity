@@ -1,4 +1,5 @@
 import windowStateKeeper from 'electron-window-state';
+import { BeforeCloseTracker } from './before-close-tracker';
 import {
   App,
   BrowserWindow,
@@ -849,11 +850,19 @@ function createMenu(quitApp: () => void): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTpl));
 }
 
+// Keep registrations separate from one close attempt's pending holds.
+// Repeated Quit requests must not re-run holds already completed in that attempt.
+let beforeClose = new BeforeCloseTracker();
+export const resetBeforeCloseAttempt = (): void => {
+  beforeClose.reset();
+};
+
 // TODO this is ugly as f+ck
 const appCloseHandler = (app: App): void => {
-  let ids: string[] = [];
+  beforeClose = new BeforeCloseTracker();
 
   const _quitApp = (): void => {
+    resetBeforeCloseAttempt();
     setIsQuiting(true);
     // Destroy task widget before closing main window to ensure window-all-closed fires
     destroyTaskWidget();
@@ -861,30 +870,36 @@ const appCloseHandler = (app: App): void => {
   };
 
   ipcMain.on(IPC.REGISTER_BEFORE_CLOSE, (ev, { id }) => {
-    ids.push(id);
+    beforeClose.register(id);
   });
   ipcMain.on(IPC.UNREGISTER_BEFORE_CLOSE, (ev, { id }) => {
-    ids = ids.filter((idIn) => idIn !== id);
+    beforeClose.unregister(id);
   });
-  ipcMain.on(IPC.BEFORE_CLOSE_DONE, (ev, { id }) => {
-    ids = ids.filter((idIn) => idIn !== id);
-    log(IPC.BEFORE_CLOSE_DONE, id, ids);
-    if (ids.length === 0) {
-      // Destroy task widget before closing main window
-      destroyTaskWidget();
-      // The quit request can time out while the user answers the finish-day prompt
+  ipcMain.on(IPC.BEFORE_CLOSE_DONE, (ev, { id, attemptId }) => {
+    // An async effect from an earlier attempt can complete during a new quit.
+    // Never let it release that quit's holds, or accept duplicate/unknown ACKs.
+    if (!beforeClose.done(id, attemptId)) return;
+    const request = beforeClose.request!;
+    log(IPC.BEFORE_CLOSE_DONE, id, request.ids);
+    if (request.ids.length === 0) {
+      // The quit request can time out while the user answers the finish-day prompt.
       setIsQuitRequested(true);
-      mainWin.close();
+      _quitApp();
     } else if (mainWin && !mainWin.isDestroyed()) {
       // Holds that wait for the others (sync before close) act once they are
       // the last ones pending.
-      mainWin.webContents.send(IPC.NOTIFY_ON_CLOSE, ids);
+      mainWin.webContents.send(IPC.NOTIFY_ON_CLOSE, request);
     }
   });
 
   mainWin.on('close', (event) => {
     // NOTE: this might not work if we run a second instance of the app
-    log('close event: isQuiting=', getIsQuiting(), 'pendingBeforeCloseIds=', ids);
+    log(
+      'close event: isQuiting=',
+      getIsQuiting(),
+      'pendingBeforeCloseIds=',
+      beforeClose.request?.ids,
+    );
     if (!getIsQuiting()) {
       if (getIsMinimizeToTray() && !getIsQuitRequested()) {
         const indicator = ensureIndicator();
@@ -897,12 +912,13 @@ const appCloseHandler = (app: App): void => {
       }
 
       event.preventDefault();
+      const request = beforeClose.begin();
 
       // A gone renderer (killed, oom, ...) never answers, so waiting for it
       // would leave no way to quit.
-      if (ids.length > 0 && !mainWin.webContents.isCrashed()) {
-        log('Actions to wait for ', ids);
-        mainWin.webContents.send(IPC.NOTIFY_ON_CLOSE, ids);
+      if (request.ids.length > 0 && !mainWin.webContents.isCrashed()) {
+        log('Actions to wait for ', request.ids);
+        mainWin.webContents.send(IPC.NOTIFY_ON_CLOSE, request);
       } else {
         _quitApp();
       }
