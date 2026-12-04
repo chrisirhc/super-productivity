@@ -85,12 +85,9 @@ nsis:
   # allow to install to custom location
   oneClick: false
   allowToChangeInstallationDirectory: true
-  # We ship no in-app auto-updater: electron-updater is not a dependency and the
-  # autoUpdater block in electron/start-app.ts is commented out. elevate.exe is
-  # only ever invoked by electron-updater to apply privileged (per-machine)
-  # updates, so electron-builder bundles it here as dead weight that AV engines
-  # frequently false-positive on. Drop it. Safe because perMachine is not true
-  # (with perMachine: true, packElevateHelper: false is ignored). See #8135.
+  # Self-install is restricted to verified per-user installations. Never bundle
+  # elevate.exe or attempt privileged/per-machine updates (#8135). Such installs
+  # retain the manual-download route. With perMachine:true this option is ignored.
   packElevateHelper: false
 portable:
   # No ${arch}, for the same reason as nsis.artifactName above: the universal
